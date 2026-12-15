@@ -25,7 +25,7 @@ claude-header button{background:#ffffff24;color:#fff;padding:0 14px;font-weight:
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;max-width:360px;font-weight:700}.seg>span{grid-column:1/-1}.seg button{background:#fff;color:#14251c;border:2px solid #14251c;padding:2px 0 0;font:400 21px/1 "Do Hyeon",sans-serif}.seg button[aria-pressed=true]{background:var(--yel);box-shadow:inset 0 0 0 2px #14251c}
 </style></head><body><div id="app">
-<claude-header><button id="back" hidden>나가기</button><b id="ttl">숫자야구</b><button id="rkBtn" hidden>랭킹</button></claude-header>
+<claude-header><button id="back" hidden>나가기</button><b id="ttl">숫자야구</b><button id="snd" hidden></button><button id="rkBtn" hidden>랭킹</button></claude-header>
 
 <style>
 #home,#multi{flex:1;display:flex;flex-direction:column}
@@ -90,6 +90,13 @@ label{font-weight:700;display:grid;gap:4px}.note{font-size:14.5px;opacity:.85}.l
 
 <style>
 .seg0{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:360px}.seg0 button{background:#fff;color:#14251c;border:2px solid #14251c;padding:2px 0 0;font:400 21px/1 "Do Hyeon",sans-serif}.seg0 button[aria-pressed=true]{background:var(--yel);box-shadow:inset 0 0 0 2px #14251c}
+#boom{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;pointer-events:none;overflow:hidden;text-align:center}
+#boom b{font:400 clamp(90px,27vw,250px)/1 "Do Hyeon",Impact,sans-serif;color:#fff;-webkit-text-stroke:clamp(10px,2.6vw,24px) #14251c;paint-order:stroke fill;white-space:nowrap;padding:0 .15em;animation:bout 1.15s both}
+#boom.hrun b{font-size:min(15vw,200px);color:var(--yel);-webkit-text-stroke-color:var(--red);animation:bhr 2s both}
+@media(max-width:640px){#boom.hrun b{font-size:27vw;line-height:.95;white-space:normal;width:min-content}}
+#boom span{background:#14251c;color:#fff;font:400 clamp(20px,4vw,34px)/1.2 "Do Hyeon",sans-serif;border-radius:8px;padding:8px 16px 6px;margin-top:12px;animation:bhr 2s both}
+@keyframes bout{0%{transform:scale(2.6) rotate(-14deg);opacity:0}18%{transform:scale(.94) rotate(-6deg);opacity:1}26%,72%{transform:scale(1) rotate(-6deg);opacity:1}100%{transform:scale(0) rotate(-6deg);opacity:0}}
+@keyframes bhr{0%{transform:scale(0);opacity:0}14%{transform:scale(1.16);opacity:1}22%,42%,62%{transform:scale(1)}32%,52%{transform:scale(1.06)}82%{transform:scale(1);opacity:1}100%{transform:scale(0);opacity:0}}
 #play{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:var(--clay)}
 .stage{grid-column:1/-1;height:132px;background:linear-gradient(var(--sky) 62%,var(--grass) 62%);position:relative;overflow:hidden}
 .stage .in{max-width:1000px;margin:auto;height:100%;display:flex;align-items:center;gap:8px;padding:0 16px}
@@ -111,7 +118,7 @@ label{font-weight:700;display:grid;gap:4px}.note{font-size:14.5px;opacity:.85}.l
 #riv .turn{box-shadow:0 0 0 3px var(--yel)}
 @media(max-width:640px){#play{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}.stage{height:96px}.stage svg{height:94px;width:98px}.say{font-size:18px;padding:8px 12px}.in2{padding:12px 16px;order:2;gap:10px}.bd{order:3;margin:0 16px 20px;min-height:200px;max-height:none}#slots{padding:10px}#slots button{height:60px;font-size:42px}#pad button,#act button{height:48px}}
 </style>
-<main id="play" hidden><div class="stage" id="stage"><div class="in"><svg viewBox="0 0 136 130" id="pb" aria-hidden="true"></svg><p class="say d" id="say" role="status"></p></div><div id="fly"></div></div>
+<div id="boom" aria-hidden="true" hidden></div><main id="play" hidden><div class="stage" id="stage"><div class="in"><svg viewBox="0 0 136 130" id="pb" aria-hidden="true"></svg><p class="say d" id="say" role="status"></p></div><div id="fly"></div></div>
 <section class="bd"><header><span class="d" id="bt">기록</span><span id="cnt"></span></header><ol id="log"></ol></section>
 <section class="in2"><div id="ctl" style="display:grid;gap:10px"><div id="slots"></div><div id="pad"></div><div id="act"><button class="sec" id="memo" aria-pressed="false" title="아닌 숫자를 지워 두기">메모</button><button class="sec" id="del">지우기</button><button class="pri" id="swing">스윙!</button></div></div>
 <div id="end" hidden><h2 id="eh"></h2><div class="row"><span>정답</span><span id="ea"></span></div><p id="ep"></p><p id="er" style="font-weight:700" hidden></p><div id="eseg"><div class="seg" role="group" aria-label="숫자 자릿수"></div></div><div class="row"><button class="pri" id="again">한 판 더</button><button class="sec" id="rkEnd" hidden>랭킹 보기</button></div></div>
@@ -211,12 +218,31 @@ $('ex').innerHTML=['5938','1234','4271'].map(g=>{const r=judge('4271',g);return`
 const RK=window.yaguRank,span=ms=>{const t=Math.max(1,Math.round(ms/1000));return`${t>=60?Math.floor(t/60)+'분 ':''}${t%60}초`};
 let G=null,view='home',armed=0,flash=0;
 const show=v=>{view=v;for(const i of['home','multi','multi2','play','rank'])$(i).hidden=i!==v;$('back').hidden=v==='home';$('back').textContent='나가기';armed=0;
- $('rkBtn').hidden=!RK||v==='play'||v==='rank';$('rkEnd').hidden=$('rkNote').hidden=!RK;
+ $('snd').hidden=v!=='play';$('rkBtn').hidden=!RK||v==='play'||v==='rank';$('rkEnd').hidden=$('rkNote').hidden=!RK;
  $('ttl').textContent=v==='rank'?'랭킹':v==='home'?'숫자야구':v==='multi'?'같이 하기':v==='multi2'?'대기실':{solo:'혼자 하기',local:'번갈아 하기',online:'방 '+code}[G.mode];
  paintLen();scrollTo(0,0)};
 const twice=(btn,label,fn)=>{if(armed===btn.id){armed=0;btn.textContent=label;fn();return}armed=btn.id;const id=btn.id;btn.textContent='한 번 더 눌러 확인';setTimeout(()=>{if(armed===id){armed=0;btn.textContent=label}},3000)};
 $('back').onclick=()=>{if(view==='rank'){show(rkFrom);if(view==='play')paint();else if(view==='multi2')paintSeats();return}const out=()=>{if(nr){leave();show('multi');paintRooms()}else{const m=G&&view==='play'&&G.mode==='local';G=null;show(m?'multi':'home')}};
  if(view==='play'&&!G.over&&(G.log.length||G.mode==='online'))twice($('back'),'나가기',out);else out()};
+// 효과음: 소리 파일 없이 그 자리에서 만든다
+let mute=store.get('mute',false)===true,ac=null,out=null,hiss=null;
+const wake=()=>{if(mute)return;try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();out=ac.createDynamicsCompressor();const v=ac.createGain();v.gain.value=1.2;out.connect(v).connect(ac.destination);hiss=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=hiss.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}if(ac.state!=='running')ac.resume().catch(()=>{})}catch{ac=null}};
+for(const e of['pointerup','click','keydown'])addEventListener(e,wake,true);
+const env=(at,vol,up,len)=>{const g=ac.createGain();g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+up);g.gain.exponentialRampToValueAtTime(.0001,at+len);g.connect(out);return g};
+const tone=(w,f,to,at,len,vol)=>{const o=ac.createOscillator();o.type=w;o.frequency.setValueAtTime(f,at);if(to!==f)o.frequency.exponentialRampToValueAtTime(to,at+len);o.connect(env(at,vol,.008,len));o.start(at);o.stop(at+len+.05)};
+const noise=(type,f,to,q,at,len,vol,up=.003)=>{const s=ac.createBufferSource(),b=ac.createBiquadFilter();s.buffer=hiss;s.loop=true;b.type=type;b.Q.value=q;b.frequency.setValueAtTime(f,at);b.frequency.exponentialRampToValueAtTime(to,at+len);s.connect(b).connect(env(at,vol,up,len));s.start(at);s.stop(at+len+.05)};
+const SFX={
+ strike(t){noise('bandpass',2400,1100,.8,t,.1,.9);tone('square',988,988,t+.02,.09,.16);tone('square',1319,1319,t+.08,.16,.18)},
+ ball(t){tone('sine',440,300,t,.17,.55);tone('triangle',660,450,t,.1,.16)},
+ out(t){noise('lowpass',900,200,.7,t,.16,.8);[[392,0],[330,.17],[247,.34]].forEach(([f,d],i)=>{tone('sawtooth',f,i===2?f*.6:f,t+d,i===2?.5:.16,.22);tone('square',f/2,i===2?f*.3:f/2,t+d,i===2?.5:.16,.12)})},
+ homer(t){noise('highpass',1800,3200,.7,t,.07,1);tone('triangle',210,70,t,.16,.9);noise('bandpass',500,2600,2,t+.08,.6,.3,.3);
+  [[523,.35],[659,.48],[784,.61],[1047,.74],[784,.98],[1047,1.11]].forEach(([f,d],i)=>{const l=i===5?.75:.2;tone('square',f,f,t+d,l,.16);tone('triangle',f/2,f/2,t+d,l,.3);if(i===5)tone('square',1319,1319,t+d,l,.12)});
+  noise('bandpass',900,1300,.6,t+.3,2.3,.5,.7);noise('bandpass',2200,1700,.8,t+.45,1.9,.22,.6)},
+ lose(t){noise('highpass',1800,3200,.7,t,.07,.9);tone('triangle',210,70,t,.16,.8);noise('bandpass',900,1200,.6,t+.2,1.5,.35,.5)}};
+const play=(...l)=>{if(mute)return;wake();if(!ac)return;try{let t=ac.currentTime+.03;for(const k of l){SFX[k](t);t+=.21}}catch{}};
+const paintSnd=()=>{$('snd').textContent=mute?'소리 꺼짐':'소리 켜짐';$('snd').setAttribute('aria-pressed',!mute)};
+$('snd').onclick=()=>{mute=!mute;store.set('mute',mute);if(mute)ac?.suspend().catch(()=>{});paintSnd();play('ball')};paintSnd();
+let boomT=0;const boom=(txt,hr,sub)=>{const e=$('boom');clearTimeout(boomT);e.className=hr?'hrun':'';e.innerHTML=`<b>${txt}</b>${sub?`<span>${esc(sub)}</span>`:''}`;e.hidden=false;boomT=setTimeout(()=>{e.hidden=true;e.innerHTML=''},hr?2000:1150)};
 // 랭킹 (혼자 하기는 올리지 않는다)
 let rkN=4,rkFrom='home';
 const paintRank=()=>{if(!RK||view!=='rank')return;$('rkTabs').innerHTML=[3,4,5].map(n=>`<button data-r="${n}" aria-pressed="${n===rkN}">${n}자리</button>`).join('');
@@ -246,12 +272,13 @@ const paint=()=>{if(!G)return;const on=G.mode==='online',lo=G.mode==='local',N=G
  $('riv').innerHTML=lo?G.players.map((p,i)=>`<div class="${!G.over&&i===G.turn?'turn':''}"><span class="g">${esc(p)}</span>${G.log.filter(l=>l.p===i).length}번</div>`).join(''):on?rivals():''};
 const key=d=>{if(!G||G.over||G.spec)return;if(memo){G.off=G.off.includes(d)?G.off.filter(x=>x!==d):[...G.off,d]}else if(G.cur.includes(d))G.cur=G.cur.replace(d,'');else if(G.cur.length<G.ans.length)G.cur+=d;paint()};
 const del=()=>{if(G&&!G.over){G.cur=G.cur.slice(0,-1);paint()}};
-const finish=(eh,ep,win)=>{G.over=true;G.eh=eh;G.ep=ep;say(win?'홈런!!!':eh,win?'good':'bad',1);if(win){$('stage').classList.remove('hr');$('stage').getBoundingClientRect();$('stage').classList.add('hr')}paint();if(innerWidth<=640)scrollTo(0,0)};
+const finish=(eh,ep,win)=>{if(win!==0&&!G.spec){play(win?'homer':'lose');boom('HOME RUN!',1,win?'':eh)}G.over=true;G.eh=eh;G.ep=ep;say(win?'홈런!!!':eh,win?'good':'bad',1);if(win){$('stage').classList.remove('hr');$('stage').getBoundingClientRect();$('stage').classList.add('hr')}paint();if(innerWidth<=640)scrollTo(0,0)};
 const swing=()=>{if(!G||G.over||G.spec||G.cur.length<G.ans.length)return;const g=G.cur,N=G.ans.length;
  if(G.log.some(l=>l.g===g)){say('이미 해 본 숫자예요','bad',1);return}
  const r=judge(G.ans,g);G.log.push({g,...r,p:G.turn??0});G.cur='';const n=G.log.length;
  if(G.mode==='online'){my.res.l.push(r.s+''+r.b);my.res.l=my.res.l.slice(-80);my.res.c=n;if(r.s===N)my.res.w=Math.max(1,Math.round(performance.now()-G.t0));push();if(r.s===N){settle();return}}
  else if(r.s===N){if(G.mode==='solo'){const b=store.get(bestKey(N),0);if(!b||n<b)store.set(bestKey(N),n);finish(`${n}번 만에 홈런!`,!b||n<b?`${N}자리 최고 기록이에요.`:`${N}자리 최고 기록은 ${b}번이에요.`,1)}else{finish(`${G.players[G.turn]} 승리!`,`모두 합쳐 ${n}번 만에 홈런이 나왔어요.`,1);record(G,{nick:G.players[G.turn].slice(0,10),count:n,ms:performance.now()-G.t0,local:true})}return}
+ if(r.s+r.b)play(...Array(r.s).fill('strike'),...Array(r.b).fill('ball'));else{play('out');boom('OUT!')}
  const t=!r.s&&!r.b?'아웃! 이 숫자들은 다 빼세요':(r.s?r.s+'스트라이크 ':'')+(r.b?r.b+'볼':'');
  if(G.mode==='local'){G.turn=(G.turn+1)%G.players.length;say(`${t.split('!')[0].trim()}! 다음은 ${G.players[G.turn]} 차례`,r.s+r.b>2?'good':r.s+r.b?'idle':'bad',1)}else say(t.trim()+(r.s+r.b?'!':''),r.s+r.b>2?'good':r.s+r.b?'idle':'bad',1);
  paint()};

@@ -344,7 +344,7 @@ const paint=()=>{if(!G)return;const on=online(),N=G.N,D=G.duel,set=D&&G.phase===
   $('log').innerHTML=(see?`<li class="own"><span class="w">정해 둔 숫자</span>${tiles(G.sec[G.tab])}</li>`:'')+(l.map((x,i)=>row(x,i,D?esc(nm(x.by)):'')).reverse().join('')||`<li class="none">아직 아무도 이 숫자에 스윙하지 않았어요.</li>`)}
  if(G.over){$('ea').innerHTML=D?G.ps.map((p,i)=>G.sec[i]?`<span class="rv">${esc(nm(i))} ${tiles(G.sec[i])}</span>`:'').join(''):tiles(G.ans);$('eh').textContent=G.eh;$('er').hidden=!G.er;$('er').textContent=G.er||'';$('rkEnd').hidden=!RK||!D;$('again').hidden=$('eseg').hidden=on&&!isHost();$('ep').textContent=G.ep+(on&&!isHost()?' 방장이 다음 판을 시작할 때까지 기다려 주세요.':'')}
  $('quit').hidden=!D?G.over||!G.log.length:!on||G.over||!isHost();if(armed!=='quit')$('quit').textContent=on?'새 판으로 다시 시작':'정답 보기';
- $('skip').hidden=!on||G.over||set||!isHost()||turn()===G.meI;
+ $('skip').hidden=!D||set||!myTurn();
  $('riv').innerHTML=D?G.ps.map((p,i)=>`<div class="${!G.over&&!set&&i===turn()?'turn':''}"><span class="g">${esc(p.k)}${isMe(i)?' (나)':''}${on&&!P.some(x=>x.peer===p.i)?' (나감)':''}</span>${tag(p.t)}${!G.over&&!set&&i===turn()?'<b>차례</b>':''} ${G.log.filter(l=>l.by===i).length}번</div>`).join('')+(on?P.filter(p=>!G.ps.some(x=>x.i===p.peer)).map(p=>`<div><span class="g">${esc(p.nick)}${p.me?' (나)':''}</span>${tag(p.t)}다음 판 대기</div>`).join(''):''):''};
 const locked=()=>!G||G.over||G.spec||G.duel&&G.phase==='set'&&online()&&G.sec[G.meI];
 const key=d=>{if(locked())return;const set=G.duel&&G.phase==='set';if(memo&&!set){const o=memoOf(),i=o.indexOf(d);i<0?o.push(d):o.splice(i,1)}else if(G.cur.includes(d))G.cur=G.cur.replace(d,'');else if(G.cur.length<G.N)G.cur+=d;paint()};
@@ -379,7 +379,8 @@ const solo=()=>begin(newG('solo',len,{ans:shuffle(Math.random,len)}));
 $('goSolo').onclick=solo;
 $('again').onclick=()=>{if(G.mode==='solo')solo();else if(G.mode==='local')begin(duel('local',len,G.ps,(G.first+1)%G.ps.length));else startRound()};
 $('quit').onclick=()=>online()?twice($('quit'),'새 판으로 다시 시작',startRound):twice($('quit'),'정답 보기',()=>finish('다음엔 꼭 홈런!',`${G.log.length}번 스윙했어요.`,0));
-$('skip').onclick=()=>skip('차례를 넘겼어요');
+// 차례는 본인만 넘길 수 있다
+$('skip').onclick=()=>twice($('skip'),'차례 넘기기',()=>{if(myTurn())pass()});
 // 번갈아 하기
 let names=store.get('names',['1번 타자','2번 타자']);if(!Array.isArray(names)||names.length<2)names=['1번 타자','2번 타자'];
 let lt=store.get('lteams',null);lt=Array.isArray(lt)?lt.map(okT):[team];
@@ -409,18 +410,19 @@ const adopt=r=>{my.round={n:r.n,s:r.s,d:r.d,p:r.p};my.res={n:r.n,x:'',l:[],sk:[]
  if(!r.p.some(x=>P.some(p=>p.peer===x.i)))return;const i=r.p.findIndex(x=>x.i===me?.peer);begin(duel('online',r.d,r.p,r.n%r.p.length,{meI:i,spec:i<0,rn:r.n,born:performance.now()}))};
 const ready=()=>{if(G.phase==='set'&&G.ps.every((_,i)=>G.sec[i]))opened()};
 // 모두의 상태를 모아 같은 기록을 만든다. 순서 번호(t)가 정해 준 차례의 스윙만 받는다
-let gone={};const sync=()=>{if(!online()||!my.round||G.rn!==my.round.n)return;const fresh=[];
+let gone={};const sync=()=>{if(!online()||!my.round||G.rn!==my.round.n)return;const fresh=[];let sk=-1;
  for(const p of P){if(p.me||p.res.n!==G.rn)continue;const i=G.ps.findIndex(x=>x.i===p.peer);
-  for(const s of p.res.sk)if(!G.sk.includes(s)&&!G.log.some(l=>l.t===s))G.sk.push(s);
+  for(const s of p.res.sk)if(!G.sk.includes(s)&&!G.log.some(l=>l.t===s)){G.sk.push(s);sk=Math.max(sk,s)}
   if(i>=0&&p.res.x&&!G.sec[i]){const v=code10(p.res.x,i,-1);if(good(v))G.sec[i]=v}}
  ready();if(G.phase!=='play')return;
  for(const p of P){if(p.me||p.res.n!==G.rn)continue;const by=G.ps.findIndex(x=>x.i===p.peer);if(by<0)continue;
   for(const s of p.res.l){const[t,to,g]=s.split('.');if(G.log.some(l=>l.t===+t)||+to===by||!G.sec[to]||!good(g)||(G.first+ +t)%G.ps.length!==by)continue;const e={t:+t,by,to:+to,g,...judge(G.sec[to],g)};G.sk=G.sk.filter(x=>x!==+t);G.log.push(e);fresh.push(e)}}
- if(!fresh.length){aimNext();return}G.log.sort((a,b)=>a.t-b.t);if(G.over)return;
+ if(!fresh.length){if(sk>=0&&sk===nextT()-1&&!G.over)passed((G.first+sk)%G.ps.length,'차례가 넘어갔어요.');else aimNext();return}G.log.sort((a,b)=>a.t-b.t);if(G.over)return;
  const win=fresh.find(e=>e.s===G.N),last=fresh.sort((a,b)=>a.t-b.t).at(-1);if(win||performance.now()-G.born>2500||!G.spec)hit(win||last)};
-const skip=why=>{if(!online()||G.over||G.phase!=='play'||!isHost())return;const i=turn(),t=nextT();G.sk.push(t);my.res.sk.push(t);push();say(`${G.ps[i].k} ${why}`);aimNext();paint()};
-// 나간 사람 차례는 방장 화면이 자동으로 넘긴다
-setInterval(()=>{if(!online()||G.over||G.phase!=='play'||!nr)return;const p=G.ps[turn()];if(P.some(x=>x.peer===p.i)){gone={};return}if(!P.some(x=>G.ps.some(y=>y.i===x.peer)))return;gone[p.i]=(gone[p.i]||0)+1;if(gone[p.i]>=3)skip('연결이 끊겨 차례를 넘겼어요')},1500);
+const passed=(i,why)=>{const nx=turn();cap($('pb'),G.ps[nx].t);say(`${isMe(i)?'':G.ps[i].k+' '}${why} ${isMe(nx)?'이제 내 차례':'다음은 '+G.ps[nx].k+' 차례'}`);aimNext();paint()};
+const pass=why=>{const i=turn(),t=nextT();G.sk.push(t);if(online()){my.res.sk.push(t);push()}passed(i,why||'차례를 넘겼어요.')};
+// 연결이 끊긴 사람의 차례만 자동으로 넘어간다(방장 기기가 대신 처리할 뿐, 방장이 누르는 버튼은 없다)
+setInterval(()=>{if(!online()||G.over||G.phase!=='play'||!nr)return;const p=G.ps[turn()];if(P.some(x=>x.peer===p.i)){gone={};return}if(!P.some(x=>G.ps.some(y=>y.i===x.peer)))return;gone[p.i]=(gone[p.i]||0)+1;if(gone[p.i]>=3&&isHost()){gone={};pass('연결이 끊겨 차례가 넘어갔어요.')}},1500);
 const onPeers=ps=>{P=ps.filter(p=>p.kind==='viewer').map(read).filter(p=>p.ready||p.me);if(!my)return;
  let top=my.round;for(const p of P)if(!p.me&&p.round&&(!top||p.round.n>top.n||p.round.n===top.n&&p.round.s<top.s))top=p.round;
  if(top&&top!==my.round&&(top.n!==my.round?.n||top.s!==my.round.s))adopt(top);

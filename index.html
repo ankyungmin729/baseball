@@ -31,7 +31,8 @@ claude-header button{background:#ffffff24;color:#fff;padding:0 14px;font-weight:
 #home,#multi{flex:1;display:flex;flex-direction:column}
 .hero{position:relative;background:var(--sky);height:clamp(300px,52vh,480px);overflow:hidden;flex:none}
 .hero>svg{position:absolute;inset:0;width:100%;height:100%}
-.go{background:var(--clay);padding:20px 16px 24px}.go>div{max-width:820px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.hero>.fg{width:auto;aspect-ratio:900/460;left:50%;right:auto;transform:translateX(-50%)}
+.go{background:var(--clay);padding:20px 16px 24px}.go>div{max-width:820px;margin:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:519px){.go>div{grid-template-columns:minmax(0,1fr)}}
 .go button{background:#fff;color:#14251c;text-align:left;padding:14px 18px;box-shadow:0 5px 0 #14251c40}
 .go .seg button{text-align:center;padding:2px 0 0;box-shadow:none}.go .seg button[aria-pressed=true]{background:var(--yel);box-shadow:inset 0 0 0 2px #14251c}
 .go button:active{transform:translateY(3px);box-shadow:0 2px 0 #14251c40}
@@ -44,14 +45,14 @@ claude-header button{background:#ffffff24;color:#fff;padding:0 14px;font-weight:
 .ex{background:var(--board);border-radius:10px;padding:14px;color:#fff;display:grid;gap:10px}.ex>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 </style>
 <main id="home">
-<div class="hero"><svg viewBox="0 0 900 460" preserveAspectRatio="xMidYMax slice" role="img" aria-label="전광판 앞에서 방망이를 든 야구공 캐릭터">
+<div class="hero"><svg viewBox="0 0 900 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <g fill="light-dark(#fff,#32507f)"><path d="M60 110q4-26 32-24q12-28 44-18q26-12 38 14q30-2 30 28z"/><path d="M700 80q6-20 28-18q14-22 40-10q24-6 30 28z"/></g>
 <path d="M0 225Q450 150 900 225V340H0z" fill="light-dark(#2b6f9b,#0d1c38)"/>
 <g id="crowd"></g>
 <path d="M0 300Q450 235 900 300V335H0z" fill="#0a3023"/><path d="M0 298Q450 233 900 298" fill="none" stroke="#ffd43b" stroke-width="5"/>
 <path d="M0 325Q450 270 900 325V460H0z" fill="var(--grass)"/><path d="M0 350Q450 300 900 350V385Q450 335 0 385z" fill="var(--grass2)"/>
 <path d="M-40 470Q450 320 940 470z" fill="var(--clay)"/><path d="M450 392L120 470M450 392L780 470" stroke="#fff" stroke-width="5"/>
-<g><path d="M258 250h14v110h-14zM628 250h14v110h-14z" fill="#33443a"/><rect x="215" y="92" width="470" height="188" rx="10" fill="#0a3023"/><rect x="223" y="100" width="454" height="172" rx="6" fill="#0f4230"/><path d="M215 102q0-10 10-10h450q10 0 10 10v6H215z" fill="#2c7a5b"/>
+</svg><svg class="fg" viewBox="0 0 900 460" role="img" aria-label="전광판 앞에서 방망이를 든 야구공 캐릭터"><g><path d="M258 250h14v110h-14zM628 250h14v110h-14z" fill="#33443a"/><rect x="215" y="92" width="470" height="188" rx="10" fill="#0a3023"/><rect x="223" y="100" width="454" height="172" rx="6" fill="#0f4230"/><path d="M215 102q0-10 10-10h450q10 0 10 10v6H215z" fill="#2c7a5b"/>
 <text x="450" y="152" text-anchor="middle" font-family="Do Hyeon,sans-serif" font-size="44" fill="#fff">숫자야구</text><g id="hq"></g></g>
 <g id="hb" transform="translate(372 262) scale(1.45)"></g></svg></div>
 <div class="go"><div><div style="grid-column:1/-1"><div class="seg" role="group" aria-label="숫자 자릿수"></div></div><button id="goSolo"><span class="d">혼자 하기</span><span id="best">몇 번 만에 홈런을 칠까요?</span></button><button id="goMulti"><span class="d">같이 하기</span><span>먼저 홈런 치는 사람이 이겨요</span></button></div></div>

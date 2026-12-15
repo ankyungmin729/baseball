@@ -192,17 +192,20 @@ const onConnection=h=>{listeners.add(h);setTimeout(()=>listeners.has(h)&&h(up));
 function make(name){const topic=BASE+name,all=new Map([[me,{v:{},at:0,q:0}]]),hs=new Set();let seq=Date.now(),timer=0;
  const peers=()=>[...all].map(([p,o])=>({peer:p,sameTab:p===me,isMe:p===me,kind:'viewer',presence:o.v}));
  const fire=()=>{if(!timer)timer=setTimeout(()=>{timer=0;const x=peers();for(const h of[...hs])h({peers:x})},20)};
- const send=k=>{const m=JSON.stringify({k,id:me,q:++seq,v:k==='bye'?{}:all.get(me).v});for(const c of conns)c.publish(topic,m)};
+ // 로비(방 목록)에서는 방을 알리는 사람(방장)만 신호를 보낸다. 나머지는 듣기만 한다
+ const quiet=name==='lobby',live=()=>!quiet||!!all.get(me).v.duel;let ansAt=0,ansT=0;
+ const answer=()=>{if(!live()||ansT)return;const w=quiet?Math.max(0,ansAt+1000-Date.now()):0;ansT=setTimeout(()=>{ansT=0;ansAt=Date.now();send('s')},w)};
+ const send=k=>{if(k==='s'&&!live())return;const m=JSON.stringify({k,id:me,q:++seq,v:k==='bye'?{}:all.get(me).v});for(const c of conns)c.publish(topic,m)};
  const room={name,peers,onConnection,
-  presence(p){const v={...all.get(me).v,...p};for(const k in v)if(v[k]===null&&k!=='round')delete v[k];all.get(me).v=JSON.parse(JSON.stringify(v));send('s');fire();return Promise.resolve()},
+  presence(p){const had=live(),v={...all.get(me).v,...p};for(const k in v)if(v[k]===null&&k!=='round')delete v[k];all.get(me).v=JSON.parse(JSON.stringify(v));if(live())send('s');else if(had)send('bye');fire();return Promise.resolve()},
   onPeers(h){hs.add(h);fire();return()=>hs.delete(h)},
   leave(){send('bye');clearInterval(beat);rooms.delete(topic);for(const c of conns)c.unsubscribe(topic);return Promise.resolve()},
-  sub(c){c.subscribe(topic,e=>{if(!e&&rooms.get(topic)===room)send('hi')})},send,
+  gone(){if(live())send('bye')},sub(c){c.subscribe(topic,e=>{if(!e&&rooms.get(topic)===room)send('hi')})},send,
   hear(d){if(!d||typeof d.id!=='string'||!/^[a-z0-9]{10}$/.test(d.id)||d.id===me||!Number.isFinite(d.q))return;const o=all.get(d.id);
    if(o&&d.q<=o.q)return;
    if(d.k==='bye'){if(o&&!o.off){all.delete(d.id);fire()}return}
-   if(!o&&all.size>=200||!d.v||typeof d.v!=='object')return;
-   const same=o&&JSON.stringify(o.v)===JSON.stringify(d.v);all.set(d.id,{v:d.v,at:Date.now(),q:d.q});if(!same)fire();if(d.k==='hi')send('s')}};
+   if(!d.v||typeof d.v!=='object')return;if(quiet&&!d.v.duel){if(o){all.delete(d.id);fire()}if(d.k==='hi')answer();return}if(!o&&all.size>=200)return;
+   const same=o&&JSON.stringify(o.v)===JSON.stringify(d.v);all.set(d.id,{v:d.v,at:Date.now(),q:d.q});if(!same)fire();if(d.k==='hi')answer()}};
  const beat=setInterval(()=>{send('s');if(document.hidden)return;let cut=false;for(const[p,o]of all)if(p!==me&&Date.now()-o.at>GONE){all.delete(p);cut=true}if(cut)fire()},BEAT);
  room.wake=()=>{const n=Date.now();for(const[p,o]of all)if(p!==me)o.at=n;send('hi')};
  rooms.set(topic,room);for(const c of conns)room.sub(c);return room}
@@ -214,7 +217,7 @@ let lobby;
 window.claude={use:async n=>{if(n!=='room')return null;await ready;if(!lobby){lobby=make('lobby');lobby.join=async x=>{if(!up)throw{code:'upstream_error'};return make(x)}}return lobby}};
 // 카톡에 다녀오면 멈춰 있던 화면을 바로 다시 맞춘다
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){for(const c of clients)if(!c.connected)try{c.reconnect()}catch{}for(const r of rooms.values())r.wake()}});
-addEventListener('pagehide',e=>{if(!e.persisted)for(const r of rooms.values())r.send('bye')});
+addEventListener('pagehide',e=>{if(!e.persisted)for(const r of rooms.values())r.gone()});
 })();
 </script>
 <script>{
@@ -411,7 +414,7 @@ const onPeers=ps=>{P=ps.filter(p=>p.kind==='viewer').map(read).filter(p=>p.ready
  let top=my.round;for(const p of P)if(!p.me&&p.round&&(!top||p.round.n>top.n||p.round.n===top.n&&p.round.s<top.s))top=p.round;
  if(top&&top!==my.round&&(top.n!==my.round?.n||top.s!==my.round.s))adopt(top);
  if(!my.c){const n=(P.find(p=>p.c&&p.rn)||P.find(p=>!p.me&&p.rn))?.rn;if(n&&n!==rname){rname=n;if(view==='play')$('ttl').textContent=n}}
- const k=code+rname+(G&&!G.over);if(k!==told){told=k;tell()}
+ const k=code+rname+(G&&!G.over)+isHost()+P.length;if(k!==told){told=k;tell()}
  sync();if(view==='multi2')paintSeats();else if(view==='play'&&online())paint()};
 const uniq=l=>{const seen=new Set();return l.map(x=>{let k=x.k,n=2;while(seen.has(k))k=x.k+' '+n++;seen.add(k);return{i:x.i,k}})};
 const SEAT=window.yaguSeat;
@@ -420,20 +423,21 @@ const comeBack=async()=>{const s=SEAT?.take();if(!s||nr)return;const ok=await en
 const players=()=>P.filter(p=>!p.w);
 const startRound=()=>{if(!nr||!isHost())return;const l=players();if(l.length<2){G=null;if(P.length<2){my.round=null;my.res={n:0,x:'',l:[],sk:[],o:[]};push()}show('multi2');paintSeats();return}
  const o=uniq(l.slice(0,8).map(p=>({i:p.peer,k:p.nick})));for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}adopt({n:(my.round?.n||0)+1,s:Math.random().toString(36).slice(2,14)||'x',d:len,q:lim,p:o})};
-const tell=()=>room?.presence({duel:code,rn:rname,s:G&&!G.over?1:0}).catch(()=>{});let told='';
+// 방 목록에는 방장만 대표로 알린다(방장이 나가면 다음 방장이 이어받는다)
+const tell=()=>room?.presence(isHost()?{duel:code,rn:rname,s:G&&!G.over?1:0,n:P.length}:{duel:null,rn:null,s:null,n:null}).catch(()=>{});let told='';
 const setWatch=()=>{my.w=!my.w;push();keepSeat();if(view==='multi2')paintSeats();else paint()};$('watch').onclick=$('watch2').onclick=setWatch;
 const paintSeats=()=>{const me=p=>`<div><span class="g">${esc(p.nick)}${p.me?' (나)':''}</span>${p.me&&p.c||!p.me&&p.c?'방장':''}</div>`,pl=players(),wt=P.filter(p=>p.w),h=isHost();$('rtitle').textContent=rname;$('owner').hidden=!my.c;$('rcode').textContent=my.c?code:'';$('inv').hidden=!SITE;
  $('seatH').textContent=`선수 ${pl.length}명`;$('seats').innerHTML=pl.map(me).join('')||'<p>아직 선수가 없어요.</p>';$('watchH').hidden=!wt.length;$('watchH').textContent=`관전 ${wt.length}명`;$('watchers').innerHTML=wt.map(me).join('');
  $('rseg').hidden=!h;$('rlen').hidden=h;$('rlen').textContent=`이번 판은 ${host()?.d??4}자리 숫자이고, ${host()?.q??60?`한 차례에 ${host()?.q??60}초씩이에요.`:'제한 시간은 없어요.'}`;$('start').hidden=!h;$('start').disabled=pl.length<2;$('watch').textContent=my.w?'선수로 참여하기':'관전하기';
  $('startMsg').textContent=!h?'방장이 시작하면 각자 숫자를 정해요.':pl.length<2?'선수가 2명 이상이면 시작할 수 있어요.':pl.length>8?'앞의 8명이 먼저 하고 나머지는 관전해요.':'시작할 수 있어요.'};
 $('start').onclick=startRound;
-const leave=()=>{SEAT?.clear();offs.forEach(f=>f());offs=[];nr?.leave().catch(()=>{});nr=null;my=null;P=[];G=null;code='';room?.presence({duel:null,rn:null,s:null}).catch(()=>{})};
+const leave=()=>{SEAT?.clear();offs.forEach(f=>f());offs=[];nr?.leave().catch(()=>{});nr=null;my=null;P=[];G=null;code='';room?.presence({duel:null,rn:null,s:null,n:null}).catch(()=>{})};
 const enter=async(c,make,seat,watch,name)=>{if(busy||nr)return;busy=true;used=true;$('ask').hidden=true;msg('방에 들어가는 중이에요…');if(!seat)store.set('nick',nick());let fine=true;
  try{const x=await room.join('duel-'+c);nr=x;code=c;gone={};alone=0;rname=name||open()[c]?.n||'친구 방';told='';my=seat?seat.my:{w:!!watch,nick:nick(),j:Date.now(),c:make,d:len,q:lim,round:null,res:{n:0,x:'',l:[],sk:[],o:[]}};msg('');P=[];if(seat?.G){G=seat.G;G.t0=performance.now()-seat.el;G.born=performance.now();G.told=-1;show('play');say(G.over?G.eh:G.phase==='set'?G.sec[G.meI]?'돌아왔어요! 다른 사람을 기다리는 중…':`상대가 맞힐 내 숫자 ${G.N}개를 정하세요`:`돌아왔어요! ${isMe(turn())?'이제 내 차례':G.ps[turn()].k+' 차례'}`,'good',1);paint()}else{show('multi2');paintSeats()}push();keepSeat();tell();
   const lost=()=>{if(nr===x){leave();show('multi');msg('방과 연결이 끊겼어요. 방 번호로 다시 들어와 주세요.')}};
   offs.push(x.onPeers(ch=>onPeers(ch.peers),lost));let t;offs.push(x.onConnection(ok=>{clearTimeout(t);if(!ok)t=setTimeout(()=>{if(nr===x)(view==='play'?say('연결이 잠시 끊겼어요. 다시 잇는 중…','bad'):$('startMsg').textContent='다시 연결하는 중이에요…')},2500);else if(view==='multi2')paintSeats()}))}
  catch(e){msg(e?.code==='not_permitted'||e?.code==='not_granted'?noNet:'방에 들어가지 못했어요. 잠시 뒤 다시 눌러 주세요.');fine=false}busy=false;return fine};
-const open=()=>{const m={};for(const p of room?.peers()||[]){const a=p.presence?.duel;if(typeof a!=='string'||!/^\d{4}$/.test(a)||p.sameTab)continue;const o=m[a]??={c:0,n:'',s:0};o.c++;o.n||=str(p.presence.rn,16).trim();if(p.presence.s===1)o.s=1}return m};
+const open=()=>{const m={};for(const p of room?.peers()||[]){const a=p.presence?.duel;if(typeof a!=='string'||!/^\d{4}$/.test(a)||p.sameTab)continue;const o=m[a]??={c:0,n:'',s:0};o.c=Math.max(o.c+(p.presence.n?0:1),Math.min(200,num(p.presence.n)));o.n||=str(p.presence.rn,16).trim();if(p.presence.s===1)o.s=1}return m};
 // 목록에는 방 이름만 보인다(방 번호는 만든 사람에게만)
 const paintRooms=()=>{if(!room||nr)return;const m=open(),k=Object.keys(m).sort((a,b)=>m[a].s-m[b].s).slice(0,12),h=k.map(c=>`<div><span class="g">${esc(m[c].n||'이름 없는 방')}<small>${m[c].c}명, ${m[c].s?'경기 중':'대기 중'}</small></span><button data-c="${c}">들어가기</button><button class="w" data-c="${c}" data-w="1">관전</button></div>`).join('')||'<p>지금 열린 방이 없어요. 방을 만들어 보세요.</p>';if($('rooms').dataset.h!==h){$('rooms').dataset.h=h;$('rooms').innerHTML=h}
  if(asked&&!used){$('ask').hidden=false;$('askT').textContent=m[asked]?.n?`‘${m[asked].n}’에 초대받았어요`:'초대받은 방이 있어요'}};
